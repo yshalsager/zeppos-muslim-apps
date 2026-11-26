@@ -222,3 +222,44 @@ def rounded(im, radius):
     out = im.copy()
     out.putalpha(Image.composite(out.getchannel("A"), mask, mask))
     return out
+
+
+COLORS = {"teal": TEAL, "gold": GOLD, "orange": ORANGE, "night": NIGHT}
+SAMPLE_EXTRAS = {True: [("weather", "٢٤°"), ("steps", "٦٢١٠"), ("battery", "٨٨٪")],
+                 False: [("weather", "24°"), ("steps", "6210"), ("battery", "88%")]}
+PREVIEW_LANG = "en"  # the picker image and every store preview: they must match (the store checks)
+
+
+def docs_data(lang):
+    """Sample face strings and page scenes in one face language (tools/docs-data.mjs)."""
+    return json.loads(subprocess.check_output(["node", str(ROOT / "tools" / "docs-data.mjs"), lang], cwd=ROOT))
+
+
+def header(c, d, time, next_text, next_color, bar=None):
+    L = c.L
+    c.label(L["hijri"], d["hijri"], GOLD)
+    c.label(L["time"], time, WHITE, system=True)
+    c.label(L["greg"], d["greg"], DIM)
+    c.icon("gear", *c.mx(L["gear"])[:2])
+    c.label(L["next"], next_text, next_color)
+    if bar is not None:
+        c.bar(bar, next_color)
+
+
+def prayers(dev, d, s):
+    """The main page: header, the six times and the default extras row."""
+    c = Canvas(dev, rtl=d["rtl"])
+    color = COLORS[s["color"]]
+    header(c, d, s["time"], s["next"], color, s["progress"])
+    c.grid(s["cells"])
+    for slot, (kind, value) in enumerate(SAMPLE_EXTRAS[d["rtl"]]):
+        c.complication(slot, kind, value)
+    return c
+
+
+def store_preview(dev):
+    """The main page at screen size in PREVIEW_LANG, cut to the screen's shape (transparent corners)."""
+    d = docs_data(PREVIEW_LANG)
+    im = Image.new("RGBA", (dev.w, dev.h), (0, 0, 0, 255))
+    im.alpha_composite(prayers(dev, d, d["scenes"]["prayers"]).image())
+    return rounded(im, dev.radius)

@@ -164,7 +164,7 @@ lib/edit-options.js        ← GENERATED on-watch edit slots (tools/gen-edit-ass
 tools/gen-hijri-table.mjs  ← regenerates the Hijri table from Node's ICU calendar
 tools/gen-i18n.mjs         ← writes assets/<target>/i18n/<lang>.json from lib/i18n/<lang>.js
 tools/gen-edit-assets.py   ← edit-slot previews, runtime icons/digits and menu arrows per target, lib/edit-options.js
-tools/gen-preview.py       ← renders assets/<target>/icon.png (picker preview, size from devices.json) from the real layout
+tools/gen-preview.py       ← renders assets/<target>/icon.png (picker preview, size from devices.json): the store preview, in English, so the two match
 tools/render.py            ← the face's drawing for the above (boxes from lib/layout.js via tools/layout-data.mjs); text via ../shared/text_draw.py
 tools/layout-data.mjs      ← prints lib/layout.js's boxes for one devices.json target, for the Python generators
 tools/gen-text-width.py    ← lib/text-width.js from every date-line string (tools/date-line-texts.mjs), then checks every city's date line fits

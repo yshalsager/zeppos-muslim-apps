@@ -15,7 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # -I drops the script dir
 from PIL import Image, ImageDraw  # noqa: E402
 
-from render import AOD, DIM, GOLD, NIGHT, ORANGE, RED, ROOT, TEAL, WHITE, Canvas, device, rounded  # noqa: E402
+from render import AOD, DIM, GOLD, RED, ROOT, WHITE, Canvas, device, docs_data, header, prayers, rounded, store_preview  # noqa: E402
 
 DEV = device(os.environ.get("ZOS_TARGET"))  # another devices.json target, to check its layout
 L = DEV.L
@@ -23,30 +23,7 @@ L = DEV.L
 LANGS = {"ar": "", "en": "-en"}  # lib/i18n language → file suffix
 
 OUT = Path(os.environ.get("DOCS_OUT") or ROOT.parent / "docs" / "watchface")  # DOCS_OUT: elsewhere, for checks; repo-level docs/, so zeus does not pack them into the .zab
-COLORS = {"teal": TEAL, "gold": GOLD, "orange": ORANGE, "night": NIGHT}
-SAMPLE_EXTRAS = {True: [("weather", "٢٤°"), ("steps", "٦٢١٠"), ("battery", "٨٨٪")],
-                 False: [("weather", "24°"), ("steps", "6210"), ("battery", "88%")]}
 BEZEL = (58, 58, 64, 255)
-
-
-def header(c, d, time, next_text, next_color, bar=None):
-    c.label(L["hijri"], d["hijri"], GOLD)
-    c.label(L["time"], time, WHITE, system=True)
-    c.label(L["greg"], d["greg"], DIM)
-    c.icon("gear", *c.mx(L["gear"])[:2])
-    c.label(L["next"], next_text, next_color)
-    if bar is not None:
-        c.bar(bar, next_color)
-
-
-def prayers(d, s):
-    c = Canvas(DEV, rtl=d["rtl"])
-    color = COLORS[s["color"]]
-    header(c, d, s["time"], s["next"], color, s["progress"])
-    c.grid(s["cells"])
-    for slot, (kind, value) in enumerate(SAMPLE_EXTRAS[d["rtl"]]):
-        c.complication(slot, kind, value)
-    return c
 
 
 def extras(d, s):  # page 2: same 3-column grid as watchface/index.js buildPages()
@@ -122,9 +99,9 @@ def main():
     written = []
     if not os.environ.get("STORE_ONLY"):  # STORE_ONLY: just the store previews (other listings' sizes)
         for lang, suffix in LANGS.items():
-            d = json.loads(subprocess.check_output(["node", str(ROOT / "tools" / "docs-data.mjs"), lang], cwd=ROOT))
+            d = docs_data(lang)
             s = d["scenes"]
-            pages = row([face(prayers(d, s["prayers"])), face(extras(d, s["extras"])),
+            pages = row([face(prayers(DEV, d, s["prayers"])), face(extras(d, s["extras"])),
                          face(makruh(d, s["makruh"])), face(aod(d, s["aod"]))])
             pages.save(OUT / f"pages{suffix}.png", optimize=True)
             screens = json.loads(subprocess.check_output(
@@ -134,19 +111,17 @@ def main():
             if lang == "ar":
                 # countdown states: top part of the face (date, clock, countdown line, progress bar)
                 top = (0, 0, DEV.w + 12, L["bar"]["y"] + 13)  # down to just below the progress bar
-                states = row([face(prayers(d, s[k]), top) for k in ("prayers", "urgent", "iqama", "lastThird")])
+                states = row([face(prayers(DEV, d, s[k]), top) for k in ("prayers", "urgent", "iqama", "lastThird")])
                 states.save(OUT / "countdown.png", optimize=True)
                 written.append("countdown.png")
-    # Zepp store preview per language: the prayers page at screen size, cut to the screen's shape
-    # (transparent corners; the store rejected square ones), no bezel
+    # Zepp store preview, one file per listing language but the same English image in each: the
+    # store rejects a preview that differs from the watch's picker image (tools/gen-preview.py)
     langs = json.loads(subprocess.check_output(
         ["node", "-e", "import('./lib/i18n/index.js').then((m) => console.log(JSON.stringify(m.LANG_CODES)))"], cwd=ROOT))
     (OUT / "store").mkdir(exist_ok=True)
+    im = store_preview(DEV)
     for lang in langs:
-        d = json.loads(subprocess.check_output(["node", str(ROOT / "tools" / "docs-data.mjs"), lang], cwd=ROOT))
-        im = Image.new("RGBA", (DEV.w, DEV.h), (0, 0, 0, 255))
-        im.alpha_composite(prayers(d, d["scenes"]["prayers"]).image())
-        rounded(im, DEV.radius).save(OUT / "store" / f"{lang}.png", optimize=True)
+        im.save(OUT / "store" / f"{lang}.png", optimize=True)
         written.append(f"store/{lang}.png")
     for f in written:
         im = Image.open(OUT / f)
