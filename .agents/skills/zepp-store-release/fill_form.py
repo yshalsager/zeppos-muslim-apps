@@ -64,7 +64,7 @@ for _ in range(3):
     if not js("!!document.querySelector('.ant-upload-list-text .ant-upload-list-item')"):
         time.sleep(3)  # let a just-opened form settle first
         cdp("DOM.setFileInputFiles", nodeId=file_inputs(".zab")[0], files=[ZAB])
-    wait(UPLOADED, 120)
+    wait(UPLOADED, 300)  # a package upload has taken over two minutes
 if not js(UPLOADED):
     raise SystemExit("package upload did not finish; check the form's upload list")
 # devices and the preview fields appear once the console has read the package
